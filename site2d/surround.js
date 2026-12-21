@@ -1,5 +1,6 @@
 // The area around the office, drawn once into the static floor layer (round 12). Data: surround-data.js (OpenStreetMap, rotated so Hunter Street
 // is level and fitted to the office plan). Keep it simple: ground, 2 carriageways, the tram corridor and the Civic island platform, a few buildings.
+import { drawPlaces } from "./places.js";
 import { SURROUND } from "./surround-data.js";
 import { mx, my, WORLD } from "./data.js";
 import { hash2 } from "./gfx.js";
@@ -64,24 +65,24 @@ export async function drawSurround(F, tick = async () => {}) {
   const W = WORLD.w, H = WORLD.h;
   // ground: light paving with a faint grid, a few lighter slabs
   F.r(0, 0, W, H, "paver");
-  for (let x = 0; x < W; x += 16) F.r(x, 0, 1, H, "grey0");
-  for (let y = 0; y < H; y += 16) F.r(0, y, W, 1, "grey0");
-  for (let i = 0; i < 2400; i++) { const x = (hash2(i, 7) * W) | 0, y = (hash2(i, 8) * H) | 0; F.p(x, y, "cream"); }
+  for (let y = 24; y < H; y += 48) for (let x = 24; x < W; x += 48) { F.r(x - 3, y, 8, 2, "cream"); F.r(x, y - 3, 2, 8, "cream"); }      // only the slab corners are marked: quiet, and even at every browser zoom
   mk("ground"); await tick();
   // footways from the data (2 m wide), then the carriageways (4.4 m) and the service lane
   for (const r of SURROUND.roads) if (r.type === "footway" || r.type === "pedestrian") thick(F, pxLine(r.line), 64, "cream");
   const road = (a, b) => { F.r(0, my(a), W, my(b) - my(a), "road"); };
   // Hunter Street: north carriageway (OSM way y ~ 18.8) and south carriageway (y ~ 32)
   road(GEO.roadN.y0, GEO.roadN.y1); road(GEO.roadS.y0, GEO.roadS.y1);
-  for (const r of SURROUND.roads) if (r.type === "service") {
-    thick(F, pxLine(r.line), 96, "road");
-    const [ex, ey] = pxLine(r.line)[0], [nx, ny] = pxLine(r.line)[1], L = Math.hypot(nx - ex, ny - ey) || 1, ux = (nx - ex) / L, uy = (ny - ey) / L;     // the east end of the lane fades into paving over 56 px
-    for (let k = 0; k < 56; k++) { const p = 1 - k / 56, cx = ex + ux * k, cy = ey + uy * k; for (let j = -48; j <= 48; j++) if (hash2(k * 31 + j, 5) < p) F.p(Math.round(cx - uy * j), Math.round(cy + ux * j), "paver"); }
-  }
   for (let i = 0; i < 2500; i++) { const x = (hash2(i, 21) * W) | 0; const yy = hash2(i, 22) < 0.5 ? GEO.roadN.y0 + hash2(i, 23) * (GEO.roadN.y1 - GEO.roadN.y0) : GEO.roadS.y0 + hash2(i, 24) * (GEO.roadS.y1 - GEO.roadS.y0); F.p(x, my(yy) | 0, "char2"); }
   // kerbs and lane lines
   for (const [a, b] of [[GEO.roadN.y0, GEO.roadN.y1], [GEO.roadS.y0, GEO.roadS.y1]]) { F.r(0, my(a) - 2, W, 2, "silver"); F.r(0, my(a), W, 1, "grey1"); F.r(0, my(b), W, 1, "grey1"); F.r(0, my(b), W, 2, "silver"); }
-  for (const yc of [SQ(18.8), SQ(32.1)]) for (let x = 0; x < W; x += 36) F.r(x, my(yc), 18, 2, "cream");
+  // 1 lane on each side, so no centre line. The crossing with traffic lights (OSM, plan x 43.9): a stop line, and 2 dashed lines across each road; a lane arrow
+  { const cx = mx(43.9);
+    for (const [r, east] of [[GEO.roadN, true], [GEO.roadS, false]]) {
+      const y0 = my(r.y0) + 2, h = my(r.y1) - y0 - 2, ym = y0 + (h >> 1);
+      F.r(east ? cx - 40 : cx + 36, y0, 4, h, "white"); for (let y = y0 + 2; y < y0 + h - 4; y += 12) { F.r(cx - 24, y, 3, 7, "cream"); F.r(cx + 21, y, 3, 7, "cream"); }
+      for (const ax of [mx(-8), mx(27)]) { F.r(ax, ym - 1, 34, 3, "grey1"); for (let i = 0; i < 9; i++) F.r(east ? ax + 34 + i : ax - 1 - i, ym - 8 + i, 1, 17 - 2 * i, "grey1"); }
+    }
+    F.r(cx - 20, my(GEO.roadN.y1) + 2, 40, my(GEO.roadS.y0) - my(GEO.roadN.y1) - 4, "cream"); }
   mk("roads"); await tick();
   // tram corridor: ballast, sleepers, 2 rails per track, following the OSM lines
   for (const line of [GEO.north, GEO.south]) {
@@ -124,7 +125,7 @@ export async function drawSurround(F, tick = async () => {}) {
   F.r(sx0 - 3, top - 1, sx1 - sx0 + 6, 10, "char"); F.r(sx0 - 2, top, sx1 - sx0 + 4, 5, "white"); F.r(sx0 - 2, top + 5, sx1 - sx0 + 4, 3, "silver");   // the roof: a white edge and a pale underside
   for (let x = sx0 + 60; x < sx1 - 10; x += 62) { F.r(x, top, 1, 8, "grey0"); F.r(x + 28, top + 6, 5, 2, "timber0"); }                 // joints and lamps
   // east of the roof: the light rail sign on its pole, and a stone seat
-  const px = mx(28.2), pb = iy0 + 52;
+  const px = mx(23.2), pb = iy0 + 52;
   F.r(px - 5, pb, 11, 2, "grey1"); F.r(px - 1, pb - 40, 3, 41, "grey2"); F.r(px - 17, pb - 28, 35, 9, "char"); F.r(px - 16, pb - 27, 33, 7, "red"); drawTextOn(F, px - 9, pb - 26, "CIVIC");
   for (let i = 0; i < 9; i++) { F.r(px - 11 + i, pb - 39 + i, 4, 2, "ink"); F.r(px + 9 - i, pb - 39 + i, 4, 2, "ink"); }
   for (let i = 0; i < 8; i++) { F.r(px - 10 + i, pb - 39 + i, 3, 1, "white"); F.r(px + 9 - i, pb - 39 + i, 3, 1, "white"); }
@@ -152,6 +153,7 @@ export async function drawSurround(F, tick = async () => {}) {
     for (let i = 0; i < poly.length; i++) { const a = poly[i], c = poly[(i + 1) % poly.length]; const n = Math.max(Math.abs(c[0] - a[0]), Math.abs(c[1] - a[1])) | 0; for (let t = 0; t <= n; t++) F.p(Math.round(a[0] + (c[0] - a[0]) * t / (n || 1)), Math.round(a[1] + (c[1] - a[1]) * t / (n || 1)) - h, "char"); }   // roof outline
     cue(F, b, poly, h);                                              // after the outline: the front, its sign and the windows are never cut by the roof edge
   }
+  await drawPlaces(F, tick);
   mk("buildings"); await tick();
   // a few street trees on the footpaths
   for (const [tx, ty] of [[-6, 15.8], [29, 15.8], [33.5, 15.8], [-6, SQ(36.8)], [8, SQ(36.8)], [30, SQ(36.8)], [-9, 15.8]]) {
@@ -175,12 +177,5 @@ function cue(F, b, poly, h) {
     F.r(x0, fy, x1 - x0, fh, "char"); F.r(x0 + 1, fy + 1, x1 - x0 - 2, fh - 2, "cream"); F.r(x0 + 1, fy + fh - 8, x1 - x0 - 2, 7, "grey1");          // the cream front and its plinth
     F.r(x0, fy + 2, x1 - x0, 11, "green2"); F.r(x0 + 1, fy + 3, x1 - x0 - 2, 9, "green"); drawTextOn(F, ((x0 + x1) >> 1) - 26, fy + 5, "CIVIC THEATRE");   // the sign
     for (let x = x0 + 14; x < x1 - 14; x += 24) { const mid = Math.abs(x + 5 - ((x0 + x1) >> 1)) < 12; if (mid) { arch(F, x - 3, fy + 16, 16, 28, "char"); arch(F, x - 2, fy + 17, 14, 26, "timber2"); F.r(x + 4, fy + 24, 1, 20, "char"); } else { arch(F, x, fy + 16, 10, 20, "char"); arch(F, x + 1, fy + 17, 8, 18, "navy"); F.r(x + 4, fy + 22, 1, 13, "char"); } }
-  } else if (/Station/.test(name)) {
-    const cx = (x0 + x1) >> 1;
-    for (let x = x0 + 3; x < x1 - 3; x += 6) F.r(x, yN - h + 3, 2, 3, "grey2");                                                                   // roof ridge tiles
-    F.r(x0 + 4, yN - h + 8, x1 - x0 - 8, 2, "char2");
-    for (let x = x0 + 8; x < x1 - 8; x += 20) { arch(F, x, yS - 15, 7, 12, "char"); arch(F, x + 1, yS - 14, 5, 10, "navy"); }                          // arched windows on the south face
-  } else if (/House/.test(name)) {
-    for (let y = yS - 11; y > yN - h + 6; y -= 6) F.r(x0 + 3, y, x1 - x0 - 6, 1, "grey2");                                                         // window bands
   }
 }

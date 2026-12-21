@@ -215,6 +215,11 @@ export function makeSheet(look) {
   S.walk.l = S.walk.r.map(flip); S.idle.l = S.idle.r.map(flip); S.sit.l = S.sit.r.map(flip);
   return S;
 }
+// Only the walk poses, for the people in the street.
+export function makeWalkSheet(look) {
+  const S = { walk: {} }; for (const dir of ["d", "u", "r"]) S.walk[dir] = [0, 1, 2].map(f => { const P = pen(); frame(P, look, dir, f); return P; });
+  S.walk.l = S.walk.r.map(flip); return S;
+}
 // The same sheet, built in slices: await tick() after each direction, so a page that is still loading stays responsive.
 export async function makeSheetAsync(look, tick) {
   const S = { walk: {}, idle: {}, sit: {} };

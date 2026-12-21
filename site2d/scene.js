@@ -170,7 +170,7 @@ export const LABELS = [
   ["SSW TV STAGE", 1.75, 10.65], ["AUDIENCE", 5.9, 10.45], ["KITCHEN", 5.1, 2.5], ["DESKS", 8.9, 7.7],
   ["POD & EGG CHAIRS", 12.3, 10.4], ["RECEPTION", 14.2, 9.3], ["THE BACKEND", 13.35, 4.5], ["FOYER", 18.4, 9.0],
   ["LIFTS", 18.6, 6.0], ["FIRE STAIRS", 22.45, 7.8], ["FIRE STAIRS|& AMENITIES", 1.75, 4.5],
-  ["HUNTER STREET", 24.0, SQ(18.8)], ["TO NEWCASTLE BEACH >", 32.0, GEO.island.y0 + 0.25], ["< TO NEWCASTLE INTERCHANGE", 32.0, GEO.island.y1 - 0.25], ["CIVIC LIGHT RAIL", 23.4, GEO.island.y1 - 0.25], ["CIVIC HOUSE", -3.0, 6.0], ["OLD CIVIC STATION", 43.0, -2.2], ["CIVIC THEATRE", 45.0, SQ(42.3)]
+  ["CIVIC LANE", -9.5, -7.6], ["LOWRY LANE", 27.9, -10.4], ["WRIGHT LANE", -9, -29.0], ["WRIGHT LANE CAR PARK", -22.6, -11.3], ["MUSEUM PARK", 30, -33.6], ["OLD STATION PLATFORM", 37.6, -14.2], ["WHEELER PLACE", 69.6, 32.2], ["HUNTER STREET", 60.0, GEO.roadN.y0 + 0.3], ["HUNTER STREET", -18, GEO.roadN.y0 + 0.3], ["HUNTER STREET", 24.0, GEO.roadN.y0 + 0.3], ["TO NEWCASTLE BEACH >", 32.0, GEO.island.y0 + 0.25], ["< TO NEWCASTLE INTERCHANGE", 32.0, GEO.island.y1 - 0.25], ["CIVIC LIGHT RAIL", 23.4, GEO.island.y1 - 0.25], ["CIVIC HOUSE", -3.0, 6.0], ["OLD CIVIC STATION", 43.0, -2.2], ["JOY CUMMINGS STATUE", 45.7, 10.3]
 ];
 // Zone labels: white text with a full 1 px ink outline (all 8 offsets), so they read on dark and on light floors. "|" starts a new row.
 // Rows are 7 px apart (5 px glyph + 1 px outline above and below).

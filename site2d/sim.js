@@ -7,6 +7,7 @@ import { carrying, clapping, exercise, makeSheet, PEDESTRIAN_LOOKS } from "./cha
 import { STREET } from "./world.js";
 import { GEO, trackY } from "./surround.js";
 import { getNextArrivals, DWELL } from "./tramtimes.js";
+import { crowd } from "./crowd.js";
 import { C } from "./palette.js";
 import { drawText, drawPlate, textWidth } from "./font.js";
 
@@ -57,7 +58,7 @@ export class Sim {
     addVisits(this.people.map(p => p.events), -10 * 3600);
     for (const p of this.people) p.events = p.events.filter(e => e.t0 >= 0);
     // pedestrians
-    this.peds = PEDESTRIAN_LOOKS.map((look, i) => ({ sheet: sheets ? sheets[PEOPLE.length + i] : makeSheet(look), dir: i % 2 ? -1 : 1, speed: 13 + i * 3, y: [STREET.pedY - 6, STREET.pedY, STREET.pedY + 6, STREET.islandPedY][i], phase: i * 241 + 90 }));   // lanes 6 px apart on the north footpath; the 4th walks on the Civic island platform
+    this.peds = PEDESTRIAN_LOOKS.map((look, i) => ({ sheet: sheets ? sheets[PEOPLE.length + i] : makeSheet(look), dir: i % 2 ? -1 : 1, speed: 13 + i * 3, y: [STREET.pedY - 6, STREET.pedY, STREET.pedY + 6, STREET.farPedY][i], phase: i * 241 + 90 }));   // lanes 6 px apart on the north footpath; the 4th walks on the Civic island platform
     this.tramSprites = { east: makeTram(true, "To Newcastle Beach"), west: makeTram(false, "To Newcastle Interchange") }; this.tramLen = TRAM_L; this.tram = this.tramSprites;
   }
   homeSpot(p) { return p.def.desk >= 0 ? p.def.desk : 14; }
@@ -503,7 +504,7 @@ export class Sim {
   // for DWELL seconds, then leaves. East-bound (toward Newcastle Beach) uses the north track, west-bound (toward Newcastle Interchange) the south track.
   // With reduced motion one east-bound tram simply stands at the platform.
   trams(t) {
-    const D = 1500, TIN = 16, TOUT = 16, L = this.tramLen, stopLeft = mx(GEO.stopX) - (L >> 1), out = [];
+    const D = 2100, TIN = 16, TOUT = 16, L = this.tramLen, stopLeft = mx(GEO.stopX) - (L >> 1), out = [];
     if (this.reduced) return [{ x: stopLeft, east: true, lane: 1, k: "still", y: my(trackY(GEO.north, GEO.stopX)), dest: "Newcastle Beach" }];
     t = this.tramClock(t);
     for (const sv of getNextArrivals(t, 40, TOUT + 4)) {
@@ -519,35 +520,10 @@ export class Sim {
   }
   // The trams run on the Newcastle clock, not on the time since the page opened: otherwise every visit starts at the same moment of the timetable.
   tramClock(t) { return this.cal ? this.cal.base + t : t; }
-  // Passengers. Each service has RIDERS people who wait on the platform and get on, and RIDERS who get off and walk away to the east.
-  // Every place is a function of the time only, so any time can be shown at once. The west door is beside the shelter, so they use the 2 other doors.
-  // Returns [{ x, y, f, step, look }], x and y = the feet.
+  // The people of the street (crowd.js): walkers, people who cross, passengers. Doors: only those east of the shelter.
   riders(t) {
-    const out = [], L = this.tramLen, left = mx(GEO.stopX) - (L >> 1), y0 = my(GEO.island.y0), h = my(GEO.island.y1) - y0, edge = Math.min(WORLD.w + 14, mx(GEO.island.x1) + 40), V = 34;
-    const at = (path, d, look) => {                                         // d = px walked along the path; null after its end
-      for (let i = 1; i < path.length; i++) {
-        const [ax, ay] = path[i - 1], [bx, by] = path[i], n = Math.hypot(bx - ax, by - ay);
-        if (d <= n) { const u = n ? d / n : 0, dx = bx - ax, dy = by - ay; return { x: Math.round(ax + dx * u), y: Math.round(ay + dy * u), f: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "r" : "l") : dy > 0 ? "d" : "u", step: Math.floor(d / 6), look }; }
-        d -= n;
-      }
-      return null;
-    };
-    const still = this.reduced; t = still ? 0 : this.tramClock(t);
-    for (const sv of still ? [{ dir: "east", arriveAt: 5 }] : getNextArrivals(t, 40, 45)) {
-      const east = sv.dir === "east", doors = east ? [186, 292] : [186, 312], rail = my(trackY(east ? GEO.north : GEO.south, GEO.stopX));
-      const doorY = east ? rail + 14 : rail + 6, waitY = Math.round(y0 + h * (east ? 0.36 : 0.62)), n0 = Math.round(sv.arriveAt / 60);
-      for (let j = 0; j < RIDERS; j++) {
-        const look = (n0 * 3 + j) % PEDESTRIAN_LOOKS.length, dx = left + doors[j % 2], wx = dx + 22 + j * 17, on = sv.arriveAt + 8 + j * 1.7;
-        const wait = [[edge, waitY], [wx, waitY]], walkIn = (edge - wx) / V, start = sv.arriveAt - 4 - j * 3 - walkIn;
-        let r = null;
-        if (t >= start && t < on) r = still ? { x: wx, y: waitY, f: "u", step: 1, look } : at(wait, (t - start) * V, look) || { x: wx, y: waitY, f: east ? "u" : "d", step: 1, look };
-        else if (t >= on) r = at([[wx, waitY], [dx, waitY], [dx, doorY]], (t - on) * V, look);
-        if (r) out.push(r);
-        const off = sv.arriveAt + 1.5 + j * 1.6, lane = Math.round(y0 + h * (east ? 0.52 : 0.46)) + j * 3;
-        if (!still && t >= off) { const q = at([[dx, doorY], [dx, lane], [edge, lane]], (t - off) * V, (look + 2) % PEDESTRIAN_LOOKS.length); if (q) out.push(q); }
-      }
-    }
-    return out;
+    const left = mx(GEO.stopX) - (this.tramLen >> 1);
+    return crowd(this.reduced ? 36000 + 30 : this.tramClock(t), left, (dir) => this.tramSprites[dir].doors.map(([x, w]) => x + (w >> 1)).filter(x => left + x > mx(21.2)).slice(0, 4), this.reduced);
   }
   pedX(p, t) { const span = WORLD.w + 60, u = (p.phase + t * p.speed) % span; return Math.round(p.dir > 0 ? u - 30 : WORLD.w + 30 - u); }
   // A west-bound walker side-steps up to 4 px away from an east-bound walker on the same footpath when they are within 16 px, then steps back.
@@ -567,51 +543,51 @@ const i0 = (i) => i;
 // The Newcastle Light Rail tram (reference: source/reference-2d/ref5-newcastle-light-rail.png): a red body AND red roof with grey air-conditioning
 // pods, tall dark windows (10 px), dark double doors, white panels beside the 2 joints, a black skirt, and a sloped cab at both ends. A clear red strip
 // runs above the windows; the destination display sits on it, in front of the windscreen. 3 articulated modules, 30 px tall, drawn from the side.
-const TRAM_L = 372, CABW = 30, RIDERS = 4;
+const TRAM_L = 1010, TRAM_H = 44, CABW = 44;   // 33 m at the map scale: a real 5-part tram, almost as long as the Civic platform
 function makeTram(east, dest) {
-  const W = TRAM_L, H = 30, P = new Pen(W, H), B = new Pen(W, H);
-  const mods = [[0, 120], [126, 120], [252, 120]];
-  const glass = (g, x, y, w, h) => { g.r(x, y, w, h, "ink"); g.r(x + 1, y + 1, w - 2, h - 2, "navy"); g.hl(x + 1, y + 1, w - 2, "blue2"); g.p(x + 3, y + 2, "sky"); g.p(x + 4, y + 3, "sky"); };
+  const W = TRAM_L, H = TRAM_H, P = new Pen(W, H), B = new Pen(W, H), doors = [];
+  const mods = [[0, 220], [228, 178], [414, 182], [604, 178], [790, 220]];
+  const glass = (g, x, y, w, h) => { g.r(x, y, w, h, "ink"); g.r(x + 1, y + 1, w - 2, h - 2, "navy"); g.hl(x + 1, y + 1, w - 2, "blue2"); for (let i = 0; i < 4; i++) { g.p(x + 5 + i, y + 6 - i, "sky"); g.p(x + 9 + i, y + 6 - i, "sky"); } };
   const shell = (g, x, w) => {
-    g.r(x, 0, w, 7, "char"); g.r(x + 1, 1, w - 2, 5, "red"); g.hl(x + 1, 1, w - 2, "red0"); g.hl(x + 1, 5, w - 2, "red2");                  // red roof
-    g.r(x, 6, w, 22, "char"); g.r(x + 1, 7, w - 2, 18, "red"); g.hl(x + 1, 7, w - 2, "red0"); g.hl(x + 1, 24, w - 2, "red2");             // red body
-    g.r(x, 25, w, 3, "char"); g.hl(x, 28, w, "ink");                                                                                      // black skirt
+    g.r(x, 0, w, 10, "char"); g.r(x + 1, 1, w - 2, 8, "red"); g.hl(x + 1, 1, w - 2, "red0"); g.hl(x + 1, 8, w - 2, "red2");                 // red roof
+    g.r(x, 9, w, 30, "char"); g.r(x + 1, 10, w - 2, 26, "red"); g.hl(x + 1, 10, w - 2, "red0"); g.hl(x + 1, 35, w - 2, "red2");             // red body
+    g.r(x, 37, w, 4, "char"); g.hl(x, 41, w, "ink");                                                                                      // black skirt
   };
   mods.forEach(([x, mw], m) => {
+    const end = m === 0 || m === 4;
     shell(B, x, mw);
-    for (const ax of [x + 24, x + 64, x + 92]) { B.r(ax, 1, 14, 4, "grey2"); B.r(ax + 1, 2, 12, 2, "grey0"); B.hl(ax + 1, 2, 12, "silver"); }   // grey pods on the roof
-    for (const wx of [x + 18, x + mw - 34]) { B.r(wx, 27, 16, 2, "ink"); B.r(wx + 2, 28, 12, 2, "char"); }                                 // bogies
-    // between the 2 end pieces: a white panel (beside a joint) or the cab; the rest holds 5 openings: window, window, door, window, window
-    const left = m === 0 ? CABW : 10, right = m === 2 ? mw - CABW : mw - 10;
-    for (const px of [m === 0 ? null : x + 2, m === 2 ? null : x + mw - 10]) if (px !== null) { B.r(px, 8, 8, 17, "white"); B.frame(px, 8, 8, 17, "grey1"); B.hl(px + 1, 9, 6, "silver"); B.vl(px + 3, 11, 12, "silver"); }
-    const kinds = m === 0 || m === 2 ? ["w", "d", "w", "w"] : ["w", "w", "d", "w", "w"], n = kinds.length, ow = Math.floor((right - left - 2 * (n - 1)) / n);
+    for (let ax = x + 26; ax < x + mw - 40; ax += 62) { B.r(ax, 1, 26, 6, "grey2"); B.r(ax + 1, 2, 24, 4, "grey0"); B.hl(ax + 1, 2, 24, "silver"); }   // grey pods on the roof
+    if (m % 2 === 0) for (const wx of [x + mw / 2 - 34, x + mw / 2 + 14]) { B.r(wx, 40, 20, 3, "ink"); B.r(wx + 3, 41, 14, 2, "char"); }      // wheels under parts 1, 3 and 5
+    // white panels beside the joints; the rest holds 5 openings
+    const left = m === 0 ? CABW : 14, right = m === 4 ? mw - CABW : mw - 14;
+    for (const px of [m === 0 ? null : x + 2, m === 4 ? null : x + mw - 13]) if (px !== null) { B.r(px, 11, 11, 25, "white"); B.frame(px, 11, 11, 25, "grey1"); B.vl(px + 4, 14, 19, "silver"); }
+    const kinds = m === 0 ? ["d", "w", "w", "w", "w"] : m === 4 ? ["w", "w", "w", "w", "d"] : m === 2 ? ["w", "w", "w", "w", "w"] : ["w", "d", "w", "d", "w"], n = kinds.length, ow = Math.floor((right - left - 3 * (n - 1) - 2) / n);
     kinds.forEach((k, i) => {
-      const ox = x + left + 1 + i * (ow + 2);
-      if (k === "w") glass(B, ox, 14, ow, 10);
-      else { B.r(ox, 13, ow, 13, "white"); B.frame(ox, 13, ow, 13, "grey1"); const lw = (ow - 5) >> 1; for (const lx of [ox + 2, ox + 3 + lw]) { B.r(lx, 15, lw, 9, "ink"); B.r(lx, 15, lw, 2, "navy"); } }
+      const ox = x + left + 1 + i * (ow + 3);
+      if (k === "w") glass(B, ox, 19, ow, 14);
+      else { doors.push([ox + 2, ow - 4]); B.r(ox, 16, ow, 22, "white"); B.frame(ox, 16, ow, 22, "grey1"); const lw = (ow - 5) >> 1; for (const lx of [ox + 2, ox + 3 + lw]) { B.r(lx, 18, lw, 18, "ink"); B.r(lx + 1, 19, lw - 2, 12, "navy"); } }
     });
   });
-  for (const gx of [120, 246]) { B.r(gx, 6, 6, 22, "ink"); for (let y = 8; y < 26; y += 3) B.hl(gx, y, 6, "slate"); }                  // articulation bellows
-  // the cab, drawn once with its nose on the right: a raked windscreen (the glass slopes from the roof line forward to the bumper), a red nose that is
-  // cut away above and below, 2 headlights. Used mirrored at the west end of the sprite.
-  const cab = new Pen(CABW, H); shell(cab, 0, CABW);
-  for (let r = 14; r <= 23; r++) { const x1 = 17 + (r - 14), x0 = 4; cab.r(x0 - 1, r, x1 - x0 + 2, 1, "ink"); cab.r(x0, r, x1 - x0, 1, "navy"); if (r === 14) cab.r(x0, r, x1 - x0, 1, "blue2"); }
-  cab.r(3, 13, 17, 1, "ink"); cab.r(11, 16, 3, 1, "sky"); cab.p(12, 17, "sky"); cab.p(13, 18, "sky");
-  cab.r(CABW - 5, 21, 4, 3, "timber0"); cab.p(CABW - 4, 22, "white");                                                                       // headlight
-  cab.r(CABW - 5, 25, 4, 1, "slate");                                                                                                    // bumper
-  for (let r = 0; r < H; r++) { const lim = r < 6 ? CABW - 14 + r * 2 : r < 10 ? CABW - 7 + (r - 6) : r < 24 ? CABW - 2 : CABW - 1 - (r > 25 ? 2 : 0); if (r < 6) cab.g.clearRect(lim, r, CABW - lim, 1); else cab.g.clearRect(lim, r, CABW - lim, 1); }
+  for (const gx of [220, 406, 596, 782]) { B.r(gx, 8, 8, 33, "ink"); for (let y = 11; y < 39; y += 3) B.hl(gx, y, 8, "slate"); }             // the joints
+  // the cab, drawn once with its nose on the right: a sloped windscreen, a red nose, 1 headlight. Used mirrored at the west end.
+  const cab = new Pen(CABW, H), lim = (r) => r < 34 ? CABW - 2 - Math.round(19 * Math.pow((34 - r) / 34, 1.5)) : r < 41 ? CABW - 1 : CABW - 5; shell(cab, 0, CABW);
+  for (let r = 12; r <= 29; r++) { const x1 = lim(r) - 2; cab.r(9, r, x1 - 8, 1, "ink"); if (r > 12 && r < 29) cab.r(10, r, x1 - 11, 1, r === 13 ? "blue2" : "navy"); }
+  for (let i = 0; i < 6; i++) { cab.p(15 + i, 22 - i, "sky"); cab.p(16 + i, 22 - i, "sky"); }
+  cab.r(CABW - 8, 31, 5, 3, "timber0"); cab.r(CABW - 7, 32, 3, 1, "white"); cab.r(CABW - 8, 37, 7, 1, "slate");                             // headlight and bumper
+  for (let r = 0; r < H; r++) { cab.g.clearRect(lim(r) + 1, r, CABW, 1); if (r < 41) cab.r(lim(r), r, 1, 1, "char"); }
   B.g.clearRect(W - CABW, 0, CABW, H); B.g.drawImage(cab.cv, W - CABW, 0);
   B.g.clearRect(0, 0, CABW, H); B.g.save(); B.g.translate(CABW, 0); B.g.scale(-1, 1); B.g.drawImage(cab.cv, 0, 0); B.g.restore();
   if (east) P.blit(B, 0, 0); else { P.g.save(); P.g.translate(W, 0); P.g.scale(-1, 1); P.g.drawImage(B.cv, 0, 0); P.g.restore(); }
+  P.doors = doors.map(([x, w]) => [east ? x : W - x - w, w]).sort((p, q) => p[0] - q[0]);
   // destination display: a black strip with the destination in orange, on the clear red strip above the windows, in front of the windscreen
-  const txt = dest.toUpperCase(), tw = textWidth(txt), sx = east ? W - CABW - tw - 8 : CABW + 4;
-  P.r(sx, 7, tw + 4, 7, "ink"); P.hl(sx, 7, tw + 4, "slate"); drawText(P.g, sx + 2, 8, txt, "orange0");
+  const txt = dest.toUpperCase(), tw = textWidth(txt), ends = [east ? W - CABW - tw - 34 : CABW + 34, (W - tw) >> 1];   // at the front and in the middle part
+  for (const sx of ends) { P.r(sx, 10, tw + 4, 8, "ink"); P.hl(sx, 10, tw + 4, "slate"); drawText(P.g, sx + 2, 12, txt, "orange0"); }
   return P;
 }
 export function drawTram(g, tr, pen) {
   const y = tr.y - pen.h + 12;           // the wheels stand on the rails
   g.drawImage(pen.cv, tr.x, y);
-  if (tr.standing) for (const d of tr.east ? [60, 186, 292] : [80, 186, 312]) { g.fillStyle = C.char; g.fillRect(tr.x + d - 8, y + 14, 16, 12); g.fillStyle = C.cream; g.fillRect(tr.x + d - 7, y + 15, 14, 10); }   // the doors are open: a lit inside
+  if (tr.standing) for (const [dx, dw] of pen.doors) { g.fillStyle = C.char; g.fillRect(tr.x + dx, y + 17, dw, 20); g.fillStyle = C.cream; g.fillRect(tr.x + dx + 1, y + 18, dw - 2, 18); }   // the doors are open: a lit inside
 }
 export function drawTag(g, name, x, y) {
   const s = name.toUpperCase(), w = textWidth(s) + 5, px = x - (w >> 1), py = y - 8;

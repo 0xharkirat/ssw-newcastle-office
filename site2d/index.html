@@ -57,6 +57,12 @@
   #daybox { right: 10px; bottom: 10px; gap: 8px; flex-wrap: nowrap; }
   #tod { width: 150px; margin: 0; accent-color: #d63a2a; cursor: pointer; }
   #tod:focus-visible { outline: 3px solid #f0cd78; outline-offset: 2px; }
+  #hint { position: fixed; z-index: 6; left: 50%; bottom: 58px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 14px; pointer-events: none; border-color: #f0cd78; white-space: nowrap; }
+  #hint[hidden] { display: none; }
+  #hand { width: 26px; height: 30px; image-rendering: pixelated; animation: hand 1.6s ease-in-out infinite alternate; }
+  @keyframes hand { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+  @media (prefers-reduced-motion: reduce) { #hand { animation: none; } }
+  @media (max-width: 700px) { #hint { bottom: 142px; } }
   #closed { position: fixed; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); border-color: #b32d20; }
   @media (max-width: 700px) { #daybox { left: 10px; right: 10px; bottom: 46px; } #tod { flex: 1; width: auto; min-width: 60px; } #closed { bottom: 100px; } }
   noscript { color: #fff; position: fixed; left: 10px; top: 60px; font: 16px monospace; }
@@ -86,6 +92,7 @@
   <input type="range" id="tod" tabindex="0" min="0" max="1439" step="5" value="600" aria-label="Time of day: look at any time of the day" aria-valuetext="">
   <button type="button" tabindex="0" class="btn on" id="live" aria-pressed="true" title="Live: show the real time in Newcastle"><span class="sr">Live: show the real time in Newcastle</span></button>
 </div>
+<div id="hint" class="plate" role="note" hidden><canvas id="hand" width="13" height="15" aria-hidden="true"></canvas><span id="hintText"><span class="sr">Drag to look around. Scroll or pinch to zoom. The Street button shows the tram.</span></span></div>
 <div id="closed" class="plate" role="status" aria-live="polite" hidden></div>
 <ul id="who" aria-label="People in the office" aria-live="polite"></ul>
 <ul id="objects" aria-label="Things to try in the office"></ul>

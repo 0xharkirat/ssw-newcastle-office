@@ -6,10 +6,10 @@ export { OFFICE, BACK };
 export const T = 16;                 // 1 tile = 0.5 m = 16 source pixels
 export const M = 32;                 // source pixels per metre
 // The world holds the office (plan metres x 0..24, y 0..14.5) and a small area around it from OpenStreetMap: Hunter Street, the Civic tram
-// stop and a few buildings (round 12). It spans plan x -11.5..57.5 m and y -9..45 m. ORG is the world pixel of plan metre (0, 0);
+// stop and a few buildings (round 12). It spans plan x -32..80 m and y -45..45 m. ORG is the world pixel of plan metre (0, 0);
 // multiples of T keep the tile grid aligned.
-export const ORG = { x: 368, y: 288 };
-export const WORLD = { w: 2208, h: 1728 };
+export const ORG = { x: 1024, y: 1440 };
+export const WORLD = { w: 3584, h: 2880 };
 // The walk grid covers only the office and its forecourt (plan metres), not the surroundings.
 export const NAVBOX = { x0: ORG.x - 16, y0: ORG.y - 16, x1: ORG.x + 25 * 32, y1: ORG.y + 16 * 32 };
 export const mx = (m) => Math.round(ORG.x + m * M);

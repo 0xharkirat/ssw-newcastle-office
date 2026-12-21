@@ -5,6 +5,8 @@ import { OFFICE, PEOPLE, M, ORG, WORLD, mx, my, DAY } from "./data.js";
 import { sydneyNow, absOf, splitAbs, parseTime, parseDay, dayInWeek, clockLabel, darkAt, isOpenAt, closedText } from "./day.js";
 import { makeSheetAsync, PEDESTRIAN_LOOKS } from "./chars.js";
 import { buildScene, drawLabels } from "./scene.js";
+import { crowdSheet, warmCrowd } from "./crowd.js";
+import { vehicles, setCrossingCheck, drawVehicle, drawSignal, SIGNALS } from "./traffic.js";
 import { Sim, drawTram, drawTag, actOfSpot } from "./sim.js";
 import { STREET } from "./world.js";
 import { GEO, SQ } from "./surround.js";
@@ -42,7 +44,8 @@ const sheets = []; for (const look of [...PEOPLE.map(p => p.look), ...PEDESTRIAN
 const things = objects(scene);
 let hovered = null, objectFocus = null;
 const sim = new Sim(scene, sheets); performance.mark("boot:sim"); BOOT.sim = performance.now() - BOOT.t0;
-const buf = document.createElement("canvas"); buf.width = WORLD.w; buf.height = WORLD.h;
+// The live picture is only as big as the part of the map on the screen (BX, BY = its top left corner in the map); the check and plan tools need the whole map.
+const buf = document.createElement("canvas"), WHOLE = !!(chk || PLAN); buf.width = WHOLE ? WORLD.w : 64; buf.height = WHOLE ? WORLD.h : 64; let BX = 0, BY = 0;
 const g = buf.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false;
 const startT = q.has("t") ? Math.max(0, Math.min(LOCAL ? 36000 : 60, parseFloat(q.get("t")) || 0)) : 30;   // a huge ?t= would freeze the tab
 const frozen = q.get("shot") === "1";
@@ -98,8 +101,8 @@ function footShadow(x, y, rx = 5, gg = g) {
   }
   sh.g2.putImageData(sh.id, 0, 0); gg.drawImage(sh.cv, x - rx, y - 1);
 }
-const pedDrawables = (t) => [...riderDrawables(sim.t), ...walkerDrawables(t)];
-const riderDrawables = (t) => sim.riders(t).map(r => ({ key: r.y, foot: [r.x, r.y], draw(gg) { gg.drawImage(sim.peds[r.look].sheet.walk[r.f][[0, 1, 2, 1][r.step % 4]].cv, r.x - 8, r.y - 22); } }));   // people who get on and off the tram
+const pedDrawables = (t) => walkerDrawables(t);
+const riderDrawables = (t) => sim.riders(t).map(r => ({ key: r.y, box: { x0: r.x - 8, x1: r.x + 8, y0: r.y - 24, y1: r.y + 3 }, draw(gg) { gg.fillStyle = C.grey2; gg.fillRect(r.x - 5, r.y - 1, 11, 2); gg.drawImage(crowdSheet(r.look).walk[r.f][[0, 1, 2, 1][r.step % 4]].cv, r.x - 8, r.y - 22); } }));   // the people of the street
 const walkerDrawables = (t) => sim.peds.map(p => {
   const pos = sim.pedPos(p, t);
   const y = p.y + pos.dy;                                              // the side-step on a pass
@@ -142,6 +145,11 @@ const dayDark = () => sim.cal ? darkAt(sim.now()) : 0;
 function renderWorld(t, c = g, withPeople = true) {
   const ta = REDUCED ? 0 : t;                                                // animation clock: frozen when motion is reduced
   const V = c === g ? visRect() : null;                                      // only the part of the static floor that is on screen is copied (the world is big)
+  if (c === g && !WHOLE) {
+    const v = visRect() || { x: 0, y: 0, w: 64, h: 64 }; BX = v.x; BY = v.y; g.setTransform(1, 0, 0, 1, 0, 0);
+    if (v.w > buf.width || v.h > buf.height) { buf.width = Math.max(buf.width, v.w); buf.height = Math.max(buf.height, v.h); g.imageSmoothingEnabled = false; }
+    g.setTransform(1, 0, 0, 1, -BX, -BY);
+  }
   const dk = dayDark(), night = dk >= 1;                                      // fully dark: the remapped night world replaces the floor and the static sprites
   sim.prepareProps();
   if (night && !nightCv) buildNight();
@@ -153,6 +161,10 @@ function renderWorld(t, c = g, withPeople = true) {
   if (withPeople) for (const p of sim.drawables()) { if (p.person) footShadow(Math.round(p.person.x), Math.round(p.person.state === "sit" ? p.person.y + 6 : p.person.y), 5, c); list.push(p); }
   for (const p of peds) { footShadow(p.foot[0], p.foot[1], 5, c); list.push(p); }
   for (const tr of sim.trams(t)) list.push({ key: tr.y + 10, draw(gg) { drawTram(gg, tr, sim.tramSprites[tr.east ? "east" : "west"]); } });   // the tram never freezes the clock: sim.trams handles reduced motion itself
+  list.push(...riderDrawables(t));
+  { const tc = REDUCED ? 38400 + 55 : sim.tramClock(t);                          // the road: with reduced motion the cars wait at a red light and do not move
+    for (const v of vehicles(tc)) list.push({ key: v.y, box: { x0: v.x - 56, x1: v.x + v.w + 56, y0: v.y - v.h, y1: v.y + 4 }, draw(gg) { drawVehicle(gg, v, dk > 0.5, REDUCED ? 0 : tc); } });
+    for (const s of SIGNALS) list.push({ key: s.y, box: { x0: s.x - 6, x1: s.x + 6, y0: s.y - 60, y1: s.y + 2 }, draw(gg) { drawSignal(gg, s, tc); } }); }
   list.sort((a, b) => a.key - b.key);
   for (const d of list) { const b = d.box; if (V && b && (b.x1 < V.x - 24 || b.x0 > V.x + V.w + 24 || b.y1 < V.y - 24 || b.y0 > V.y + V.h + 24)) continue; d.draw(c, ta); }   // off-screen sprites are skipped (box = world px, set at boot)
   if (!night) scene.overhead(c, ta);
@@ -260,7 +272,7 @@ function wideView() {
     setRes(Math.max(DPR * 1.5, 1170 / W)); cam.s = 1;
     const top = (barBottom() + 12) * CR;                                      // device px from the top of the screen to the office top
     cam.cx = Math.max(CW / 2 / cam.s, Math.min(WORLD.w - CW / 2 / cam.s, mx(12.2)));
-    cam.cy = my(-1.6) + (CH / 2 - top) / cam.s;                               // a phone toolbar is tall: the map may start below the top edge (dark band under the toolbar)
+    cam.cy = Math.min(WORLD.h - CH / 2 / cam.s, my(-1.6) + (CH / 2 - top) / cam.s);                               // a phone toolbar is tall: the map may start below the top edge (dark band under the toolbar)
   } else {
     const pad = barBottom() + 8, R = my(GEO.island.y1 + 0.8) + 14 - my(-1.6), avail = H - pad - 4, eMax = avail / R;   // world rows: office top to the south rail bed; css rows that are free
     let e = 1; for (const c of [2, 3, 4]) if (c <= eMax) e = c;
@@ -297,7 +309,7 @@ function draw() {
   const sx = Math.max(0, Math.floor(-o.x / s)), sy = Math.max(0, Math.floor(-o.y / s));
   const ex = Math.min(WORLD.w, Math.ceil((CW - o.x) / s)), ey = Math.min(WORLD.h, Math.ceil((CH - o.y) / s));
   const blit = (src) => { if (ex > sx && ey > sy) ctx.drawImage(src, sx, sy, ex - sx, ey - sy, o.x + sx * s, o.y + sy * s, (ex - sx) * s, (ey - sy) * s); };
-  blit(buf);
+  if (WHOLE) blit(buf); else if (ex > sx && ey > sy) ctx.drawImage(buf, sx - BX, sy - BY, ex - sx, ey - sy, o.x + sx * s, o.y + sy * s, (ex - sx) * s, (ey - sy) * s);
   if (showPlan && PLAN) PLAN.overlay(ctx, o, s, blit);
   placeCard();
 }
@@ -579,6 +591,13 @@ liveBtn.onclick = () => { live = true; setOn("live", true); paused = false; setO
 function layoutBar() { document.getElementById("bar").style.maxWidth = ""; }   // the toolbar is one row on a desktop (round 13): Fit and Wide start the office below it
 layoutBar();
 window.addEventListener("resize", () => { resize(); if (!userMoved) { fit(); updateZoomLabel(); } layoutBar(); });
+// The hint for a new visitor: it stays until the visitor moves or zooms the map, or for 20 s.
+{ const hint = document.getElementById("hint"), touch = matchMedia("(pointer: coarse)").matches;
+  if (!userMoved && !frozen && !chk) {
+    pxLabel(hint.querySelector("#hintText"), touch ? "DRAG TO LOOK AROUND, PINCH TO ZOOM" : "DRAG TO LOOK AROUND, SCROLL TO ZOOM", "white");
+    const h = hint.querySelector("#hand").getContext("2d"); h.fillStyle = "#1a1b22"; h.fillRect(3, 0, 4, 7); h.fillRect(0, 5, 13, 8); h.fillRect(2, 12, 10, 3); h.fillStyle = "#f2f2ee"; h.fillRect(4, 1, 2, 8); h.fillRect(1, 6, 1, 3); h.fillRect(2, 7, 1, 4); h.fillRect(3, 8, 9, 5); h.fillRect(7, 6, 1, 3); h.fillRect(9, 6, 1, 3); h.fillRect(11, 7, 1, 3); h.fillRect(3, 12, 8, 2);
+    hint.hidden = false; const t0 = performance.now(), iv = setInterval(() => { if (userMoved || performance.now() - t0 > 20000) { clearInterval(iv); hint.hidden = true; } }, 150);
+  } }
 let last = performance.now(), acc = 0, rafId = 0;
 // One frame = one sim update, one world render, one blit. Nothing else runs here. The loop stops while the tab is hidden.
 const PARTS = { sim: 0, render: 0, blit: 0 };
@@ -626,6 +645,10 @@ function loop(now) {
 function startLoop() { if (!rafId && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(loop); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (rafId) cancelAnimationFrame(rafId); rafId = 0; } else startLoop(); });
 // Once, outside the loop: first render, the screen-reader list, and (only with ?check) the palette and route report.
+// A car turns into Civic Lane only when nobody is on the footpath there (street people are known ahead of time; office people and the 4 old walkers too)
+{ const a = mx(25.1), b = mx(29), y0 = my(14.5), y1 = my(16.7), on = (x, y) => x > a && x < b && y > y0 && y < y1;
+  setCrossingCheck((t) => { const st = sim.cal ? t - sim.cal.base : t; return !sim.riders(st).some(r => on(r.x, r.y)) && !sim.peds.some(p => on(sim.pedX(p, st), p.y)) && !sim.people.some(p => p.outside && p.x > mx(22) && p.x < mx(31)); }); }
+await warmCrowd(tick);
 try { sim.reduced = REDUCED; await tick(); renderWorld(sim.t); await tick(); draw(); await tick(); updateWho(true); performance.mark("boot:first"); updateDayUI(); document.documentElement.dataset.ready = "1"; if (chk) { BOOT.first = performance.now() - BOOT.t0; chk.start({ boot: BOOT, g, frameStep, parts: () => ({ ...PARTS }), view: () => ({ cw: CW, ch: CH, dpr: DPR, scale: cam.s }) }); chk.afterFirstRender(); } }
 catch (e) { if (chk) chk.initError(e); throw e; }
 /* startIntroPan(); off: it hid the kitchen for 6 s on load */ startLoop();

@@ -13,7 +13,10 @@ To see a set time, add `?day=tue&time=10:30` to the address.
 
 ## Publish it
 
-Run `tools/make-dist.sh`. It makes `dist/`, which holds only the files a visitor needs and the security headers for Cloudflare Pages.
+Run `tools/make-dist.sh`. It makes `dist/`, which holds only the files a visitor needs and the security headers.
+Then run `npx wrangler deploy` in this folder. `wrangler.jsonc` publishes only `dist/`.
+
+Live site: <https://ssw-newcastle-office.sandhukirat23.workers.dev>. Anyone with the link can open it.
 
 ## Where things are
 
@@ -29,6 +32,6 @@ Run `tools/make-dist.sh`. It makes `dist/`, which holds only the files a visitor
 
 ## Privacy
 
-This repo shows real people, their usual seats, and the office layout. Keep it private until they agree to more.
+This repo shows real people, their usual seats, and the office layout. The live site is public. Remove or change a person at once if they ask.
 
 Map data © OpenStreetMap contributors, ODbL 1.0.
