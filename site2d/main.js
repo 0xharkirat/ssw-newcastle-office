@@ -24,6 +24,9 @@ const view = document.getElementById("view"), ctx = view.getContext("2d");
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
 let CR = DPR;                                      // canvas pixels per css pixel: DPR, or more in the phone Wide view (see wideView)
 const UI = Math.max(2, Math.round(2 * DPR));      // device pixels per UI font pixel (about 2 CSS px)
+// A phone (short side under 500 css px, in either orientation): the toolbar, clock and hint text are 1.5 css px per font pixel, so the toolbar fits in 1 row.
+const PHONE = Math.min(screen.width, screen.height) < 500;
+const UIS = PHONE ? Math.max(2, Math.round(1.5 * DPR)) : UI;
 // Reduced motion: no ambient motion (plant sway, steam, LEDs, rings, screens, trams, street life, blinking) and no walk cycles.
 const mqReduce = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 let REDUCED = q.get("motion") === "reduce" || !!(mqReduce && mqReduce.matches);
@@ -247,6 +250,7 @@ function fit() {
     setRes(cr); cam.s = cr > DPR ? 1 : Math.max(1, Math.floor(Math.min(CW / w, CH / h)));
     cam.cx = (FIT.x0 + FIT.x1) / 2;
     cam.cy = FIT.y0 - (narrow() ? (barBottom() + 8) * CR / cam.s : 4) + CH / cam.s / 2;   // the office starts below the toolbar on a phone
+    cam.cy = Math.min(cam.cy, WORLD.h - CH / 2 / cam.s);                       // a tall phone: stop at the south edge of the world (no dark band)
     return;
   }
   // Desktop (round 13, finding 1): the WHOLE office, kitchen window to street glass, always shows. The scale is the first of x2 (x3 at DPR 2: 1.5 css px per
@@ -314,7 +318,7 @@ function draw() {
 }
 
 // ------------------------------------------------------------------ UI
-function pxLabel(el, text, fg = "white") { const old = el.querySelector("canvas"); if (old) old.remove(); const c = textCanvas(text, UI, fg); c.style.width = (c.width / DPR) + "px"; c.style.height = (c.height / DPR) + "px"; c.setAttribute("aria-hidden", "true"); el.appendChild(c); }
+function pxLabel(el, text, fg = "white") { const old = el.querySelector("canvas"); if (old) old.remove(); const c = textCanvas(text, UIS, fg); c.style.width = (c.width / DPR) + "px"; c.style.height = (c.height / DPR) + "px"; c.setAttribute("aria-hidden", "true"); el.appendChild(c); }
 const btn = (id, txt) => pxLabel(document.getElementById(id), txt);
 btn("zout", "-"); btn("zin", "+"); btn("reset", "FIT"); btn("wide", "WIDE"); btn("street", "STREET"); btn("labels", "LABELS"); btn("pause", "PAUSE"); btn("live", "LIVE"); btn("plan", "REAL PLAN");
 function updateZoomLabel() {                                                    // the label shows css px per world px (device-ratio units): x1.5 when the world is drawn at 3 into a 2x canvas
@@ -593,7 +597,7 @@ window.addEventListener("resize", () => { resize(); if (!userMoved) { fit(); upd
 // The hint for a new visitor: it stays until the visitor moves or zooms the map, or for 20 s.
 { const hint = document.getElementById("hint"), touch = matchMedia("(pointer: coarse)").matches;
   if (!userMoved && !frozen && !chk) {
-    pxLabel(hint.querySelector("#hintText"), touch ? "DRAG TO LOOK AROUND, PINCH TO ZOOM" : "DRAG TO LOOK AROUND, SCROLL TO ZOOM", "white");
+    pxLabel(hint.querySelector("#hintText"), touch ? (narrow() ? "DRAG TO MOVE, PINCH TO ZOOM" : "DRAG TO LOOK AROUND, PINCH TO ZOOM") : "DRAG TO LOOK AROUND, SCROLL TO ZOOM", "white");
     const h = hint.querySelector("#hand").getContext("2d"); h.fillStyle = "#1a1b22"; h.fillRect(3, 0, 4, 7); h.fillRect(0, 5, 13, 8); h.fillRect(2, 12, 10, 3); h.fillStyle = "#f2f2ee"; h.fillRect(4, 1, 2, 8); h.fillRect(1, 6, 1, 3); h.fillRect(2, 7, 1, 4); h.fillRect(3, 8, 9, 5); h.fillRect(7, 6, 1, 3); h.fillRect(9, 6, 1, 3); h.fillRect(11, 7, 1, 3); h.fillRect(3, 12, 8, 2);
     hint.hidden = false; const t0 = performance.now(), iv = setInterval(() => { if (userMoved || performance.now() - t0 > 20000) { clearInterval(iv); hint.hidden = true; } }, 150);
   } }

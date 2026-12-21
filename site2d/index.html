@@ -3,9 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>SSW Newcastle office</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon-180.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12141c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SSW Newcastle">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="description" content="A pixel-art map of the SSW Newcastle office with 6 people and the Hunter Street tram.">
 <link rel="modulepreload" href="main.js">
 <link rel="modulepreload" href="scene.js">
@@ -22,7 +29,9 @@
 <link rel="modulepreload" href="palette.js">
 <link rel="modulepreload" href="../site/office-real.js">
 <style>
-  html, body { margin: 0; height: 100%; background: #12141c; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; background: #12141c; overflow: hidden; user-select: none; -webkit-user-select: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  /* phone notches and the home bar: every edge control keeps clear of the safe area */
+  :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: -moz-crisp-edges; image-rendering: pixelated; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
   #view.hot { cursor: pointer; }
   #view.drag { cursor: grabbing; }
@@ -32,9 +41,9 @@
   .ui { position: fixed; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: monospace; }
   .grp { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; white-space: nowrap; flex: none; }
   [hidden] { display: none !important; }
-  #title { right: 10px; top: 10px; }
+  #title { right: calc(10px + var(--sr)); top: calc(10px + var(--st)); }
   #titlePlate { margin: 0; font: 700 14px/1.2 monospace; color: #f2f2ee; letter-spacing: 0.04em; }
-  #bar { left: 10px; top: 10px; }
+  #bar { left: calc(10px + var(--sl)); top: calc(10px + var(--st)); }
   .plate { background: #1a1b22; border: 2px solid #3a3d47; box-shadow: 0 0 0 2px #1a1b22, 2px 2px 0 2px #000; padding: 3px 6px; line-height: 0; }
   .plate canvas, .btn canvas { image-rendering: pixelated; display: block; }
   .btn { background: #2b2d34; border: 2px solid #4f5360; border-bottom-color: #1a1b22; border-right-color: #1a1b22; padding: 3px 6px; cursor: pointer; line-height: 0; margin: 0; font: inherit; color: #f2f2ee; border-radius: 0; -webkit-appearance: none; appearance: none; min-height: 24px; touch-action: manipulation; }
@@ -42,7 +51,7 @@
   .btn:active { transform: translate(1px, 1px); }
   .btn.on { background: #b32d20; border-color: #ec6a54; border-bottom-color: #7a1f16; border-right-color: #7a1f16; }
   .btn:focus-visible { outline: 3px solid #f0cd78; outline-offset: 2px; }
-  @media (pointer: coarse) { .btn { padding: 9px 12px; min-height: 44px; } .btn canvas { margin: 0 auto; } }
+  @media (pointer: coarse) { .btn { padding: 9px 12px; min-height: 44px; min-width: 44px; } .btn canvas { margin: 0 auto; } }
   #card { position: fixed; z-index: 6; display: none; background: #1a1b22; border: 2px solid #d63a2a; box-shadow: 0 0 0 2px #1a1b22, 2px 2px 0 2px #000; padding: 5px 7px; line-height: 0; pointer-events: none; }
   #card canvas { image-rendering: pixelated; display: block; margin: 3px 0; }
   #ptr { position: fixed; z-index: 6; display: none; image-rendering: pixelated; pointer-events: none; }
@@ -50,21 +59,29 @@
   #who, #objects { list-style: none; margin: 0; padding: 0; }
   #who button, #objects button { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; background: #1a1b22; color: #f2f2ee; font: 15px/1.3 monospace; }
   #who button:focus-visible, #objects button:focus-visible { position: fixed; left: 10px; bottom: 10px; z-index: 8; width: auto; height: auto; margin: 0; padding: 8px 12px; overflow: visible; clip: auto; clip-path: none; border: 3px solid #f0cd78; outline: 2px solid #1a1b22; max-width: calc(100vw - 40px); white-space: normal; }
-  #credit { position: fixed; left: 8px; bottom: 6px; z-index: 5; font: 12px/1.2 monospace; color: #f2f2ee; background: rgba(18, 20, 28, 0.82); padding: 2px 6px; }
+  #credit { position: fixed; left: calc(8px + var(--sl)); bottom: calc(6px + var(--sb)); z-index: 5; font: 12px/1.2 monospace; color: #f2f2ee; background: rgba(18, 20, 28, 0.82); padding: 2px 6px; }
   #credit a { color: #f0cd78; }
-  @media (max-width: 700px) { #title { left: 10px; right: auto; top: 8px; } #bar { top: 52px; right: 10px; } }
+  /* a phone in portrait: row 1 holds the title and the zoom buttons, row 2 holds the other 5 buttons. The zoom level plate is hidden (pinch or +/- show the change). */
+  @media (max-width: 700px) {
+    #title { left: calc(10px + var(--sl)); right: auto; top: calc(8px + var(--st)); height: 44px; }
+    #titlePlate { font-size: 13px; }
+    #bar { top: calc(58px + var(--st)); left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); gap: 4px; flex-wrap: nowrap; }
+    #zgrp { position: fixed; top: calc(8px + var(--st)); right: calc(10px + var(--sr)); gap: 4px; }
+    #zlabel { display: none; }
+  }
+  @media (max-width: 700px) and (pointer: coarse) { .btn { padding: 9px 7px; min-width: 44px; } }
   /* the office day (round 14): the clock plate, the time control and LIVE sit at the bottom right; the closed plate is at the bottom centre (above the control on a phone) */
-  #daybox { right: 10px; bottom: 10px; gap: 8px; flex-wrap: nowrap; }
+  #daybox { right: calc(10px + var(--sr)); bottom: calc(10px + var(--sb)); gap: 8px; flex-wrap: nowrap; }
   #tod { width: 150px; margin: 0; accent-color: #d63a2a; cursor: pointer; }
   #tod:focus-visible { outline: 3px solid #f0cd78; outline-offset: 2px; }
-  #hint { position: fixed; z-index: 6; left: 50%; bottom: 58px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 14px; pointer-events: none; border-color: #f0cd78; white-space: nowrap; }
+  #hint { position: fixed; z-index: 6; left: 50%; bottom: calc(58px + var(--sb)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 14px; pointer-events: none; border-color: #f0cd78; white-space: nowrap; max-width: calc(100vw - 24px); box-sizing: border-box; }
   #hint[hidden] { display: none; }
   #hand { width: 26px; height: 30px; image-rendering: pixelated; animation: hand 1.6s ease-in-out infinite alternate; }
   @keyframes hand { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
   @media (prefers-reduced-motion: reduce) { #hand { animation: none; } }
-  @media (max-width: 700px) { #hint { bottom: 142px; } }
-  #closed { position: fixed; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); border-color: #b32d20; }
-  @media (max-width: 700px) { #daybox { left: 10px; right: 10px; bottom: 46px; } #tod { flex: 1; width: auto; min-width: 60px; } #closed { bottom: 100px; } }
+  @media (max-width: 700px) { #hint { bottom: calc(142px + var(--sb)); gap: 8px; padding: 8px 10px; } }
+  #closed { position: fixed; z-index: 5; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); border-color: #b32d20; }
+  @media (max-width: 700px) { #daybox { left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); bottom: calc(46px + var(--sb)); } #tod { flex: 1; width: auto; min-width: 60px; height: 44px; } #closed { bottom: calc(100px + var(--sb)); } }
   noscript { color: #fff; position: fixed; left: 10px; top: 60px; font: 16px monospace; }
 </style>
 </head>
