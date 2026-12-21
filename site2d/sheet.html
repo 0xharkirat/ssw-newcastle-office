@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Character sheet (dev)</title>
+<body style="margin:0;background:#1c2742"><canvas id="c"></canvas>
+<script type="module">
+import { PEOPLE } from "./data.js";
+import { makeSheet } from "./chars.js";
+// ?cast=1&s=8: 1 row per person, x s: front, side, back, sit (side, typing), sit (front); each cell 24 px wide, 28 px tall.
+const q = new URLSearchParams(location.search), cast = q.has("cast"), cv = document.getElementById("c");
+const S = parseInt(q.get("s")) || (cast ? 8 : 5), rows = PEOPLE.length, cols = cast ? 5 : 4 * 3 + 4 + 4, CW = cast ? 24 : 17, CH = cast ? 28 : 25;
+cv.width = cols * CW * S; cv.height = rows * CH * S; cv.style.imageRendering = "pixelated";
+const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.scale(S, S);
+PEOPLE.forEach((p, r) => { const sh = makeSheet(p.look); let c = 0;
+  const put = (img) => g.drawImage(img.cv, (c++) * CW + (CW - 16) / 2, r * CH + (CH - 24) / 2);
+  if (cast) { put(sh.idle.d[0]); put(sh.idle.r[0]); put(sh.idle.u[0]); put(sh.sit.r[2]); put(sh.sit.d[0]); return; }
+  for (const d of ["d", "u", "r", "l"]) for (let f = 0; f < 3; f++) g.drawImage(sh.walk[d][f].cv, (c++) * 17, r * 25);
+  for (const d of ["d", "u", "r", "l"]) g.drawImage(sh.idle[d][0].cv, (c++) * 17, r * 25);
+  for (const d of ["d", "u", "r", "l"]) g.drawImage(sh.sit[d][0].cv, (c++) * 17, r * 25); });
+</script>

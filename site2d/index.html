@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SSW Newcastle office</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12141c">
+<meta name="description" content="A pixel-art map of the SSW Newcastle office with 6 people and the Hunter Street tram.">
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="scene.js">
+<link rel="modulepreload" href="sim.js">
+<link rel="modulepreload" href="world.js">
+<link rel="modulepreload" href="layout.js">
+<link rel="modulepreload" href="nav.js">
+<link rel="modulepreload" href="props.js">
+<link rel="modulepreload" href="chars.js">
+<link rel="modulepreload" href="fx.js">
+<link rel="modulepreload" href="data.js">
+<link rel="modulepreload" href="font.js">
+<link rel="modulepreload" href="gfx.js">
+<link rel="modulepreload" href="palette.js">
+<link rel="modulepreload" href="../site/office-real.js">
+<style>
+  html, body { margin: 0; height: 100%; background: #12141c; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: -moz-crisp-edges; image-rendering: pixelated; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  #view.hot { cursor: pointer; }
+  #view.drag { cursor: grabbing; }
+  #view:focus-visible { outline: 3px solid #f0cd78; outline-offset: -3px; }
+  /* visually hidden, still read by screen readers */
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .ui { position: fixed; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: monospace; }
+  .grp { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; white-space: nowrap; flex: none; }
+  [hidden] { display: none !important; }
+  #title { right: 10px; top: 10px; }
+  #titlePlate { margin: 0; font: 700 14px/1.2 monospace; color: #f2f2ee; letter-spacing: 0.04em; }
+  #bar { left: 10px; top: 10px; }
+  .plate { background: #1a1b22; border: 2px solid #3a3d47; box-shadow: 0 0 0 2px #1a1b22, 2px 2px 0 2px #000; padding: 3px 6px; line-height: 0; }
+  .plate canvas, .btn canvas { image-rendering: pixelated; display: block; }
+  .btn { background: #2b2d34; border: 2px solid #4f5360; border-bottom-color: #1a1b22; border-right-color: #1a1b22; padding: 3px 6px; cursor: pointer; line-height: 0; margin: 0; font: inherit; color: #f2f2ee; border-radius: 0; -webkit-appearance: none; appearance: none; min-height: 24px; touch-action: manipulation; }
+  .btn:hover { background: #3a3d47; }
+  .btn:active { transform: translate(1px, 1px); }
+  .btn.on { background: #b32d20; border-color: #ec6a54; border-bottom-color: #7a1f16; border-right-color: #7a1f16; }
+  .btn:focus-visible { outline: 3px solid #f0cd78; outline-offset: 2px; }
+  @media (pointer: coarse) { .btn { padding: 9px 12px; min-height: 44px; } .btn canvas { margin: 0 auto; } }
+  #card { position: fixed; z-index: 6; display: none; background: #1a1b22; border: 2px solid #d63a2a; box-shadow: 0 0 0 2px #1a1b22, 2px 2px 0 2px #000; padding: 5px 7px; line-height: 0; pointer-events: none; }
+  #card canvas { image-rendering: pixelated; display: block; margin: 3px 0; }
+  #ptr { position: fixed; z-index: 6; display: none; image-rendering: pixelated; pointer-events: none; }
+  /* the people list is for screen readers and keyboards: it shows only while one of its buttons has focus */
+  #who, #objects { list-style: none; margin: 0; padding: 0; }
+  #who button, #objects button { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; background: #1a1b22; color: #f2f2ee; font: 15px/1.3 monospace; }
+  #who button:focus-visible, #objects button:focus-visible { position: fixed; left: 10px; bottom: 10px; z-index: 8; width: auto; height: auto; margin: 0; padding: 8px 12px; overflow: visible; clip: auto; clip-path: none; border: 3px solid #f0cd78; outline: 2px solid #1a1b22; max-width: calc(100vw - 40px); white-space: normal; }
+  #credit { position: fixed; left: 8px; bottom: 6px; z-index: 5; font: 12px/1.2 monospace; color: #f2f2ee; background: rgba(18, 20, 28, 0.82); padding: 2px 6px; }
+  #credit a { color: #f0cd78; }
+  @media (max-width: 700px) { #title { left: 10px; right: auto; top: 8px; } #bar { top: 52px; right: 10px; } }
+  /* the office day (round 14): the clock plate, the time control and LIVE sit at the bottom right; the closed plate is at the bottom centre (above the control on a phone) */
+  #daybox { right: 10px; bottom: 10px; gap: 8px; flex-wrap: nowrap; }
+  #tod { width: 150px; margin: 0; accent-color: #d63a2a; cursor: pointer; }
+  #tod:focus-visible { outline: 3px solid #f0cd78; outline-offset: 2px; }
+  #closed { position: fixed; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); border-color: #b32d20; }
+  @media (max-width: 700px) { #daybox { left: 10px; right: 10px; bottom: 46px; } #tod { flex: 1; width: auto; min-width: 60px; } #closed { bottom: 100px; } }
+  noscript { color: #fff; position: fixed; left: 10px; top: 60px; font: 16px monospace; }
+</style>
+</head>
+<body>
+<main>
+<canvas id="view" tabindex="0" role="img" aria-label="Pixel map of the SSW Newcastle office, seen from above. Arrow keys pan, plus and minus zoom, 0 fits the map." aria-describedby="desc">Pixel map of the SSW Newcastle office with 6 people. A list of the people follows the map.</canvas>
+<p id="desc" class="sr">A pixel-art plan of the ground floor of the SSW Newcastle office at 432 Hunter Street. The kitchen with a long island and the fire exit are on the west side. Six white sit-stand desks stand in the middle, 3 on each side. The Backend, a glass room with a dark bench, a printer and a letter rack, is on the north-east side. Reception and the entrance foyer are on the east side, next to the lifts. The lounge with a booth pod and 4 egg chairs, the audience seats and the SSW TV stage run along Hunter Street on the south side, where the tram passes. 6 people work, exercise and meet here. Tab through the people and objects. Press Enter to try an object.</p>
+</main>
+<div id="title" class="ui"><h1 class="plate" id="titlePlate">SSW Newcastle office</h1></div>
+<div id="bar" class="ui" role="toolbar" aria-label="Map controls">
+  <div class="grp" id="zgrp">
+    <button type="button" tabindex="0" class="btn" id="zout" title="Minus: zoom out"><span class="sr">Minus: zoom out</span></button>
+    <div class="plate" id="zlabel" role="img" aria-label="Zoom level"></div>
+    <button type="button" tabindex="0" class="btn" id="zin" title="Plus: zoom in"><span class="sr">Plus: zoom in</span></button>
+  </div>
+  <button type="button" tabindex="0" class="btn" id="reset" title="Fit: show the whole office"><span class="sr">Fit: show the whole office</span></button>
+  <button type="button" tabindex="0" class="btn" id="wide" title="Wide: show the office and its surroundings"><span class="sr">Wide: show the office and its surroundings</span></button>
+  <button type="button" tabindex="0" class="btn" id="street" title="Street: show Hunter Street and the tram"><span class="sr">Street: show Hunter Street and the tram</span></button>
+  <button type="button" tabindex="0" class="btn on" id="labels" title="Labels: show zone names" aria-pressed="true"><span class="sr">Labels: show zone names</span></button>
+  <button type="button" tabindex="0" class="btn" id="pause" title="Pause: stop the people and the tram" aria-pressed="false"><span class="sr">Pause: stop the people and the tram</span></button>
+  <button type="button" tabindex="0" class="btn" id="plan" title="Real plan: show the real floor plan" aria-pressed="false" hidden><span class="sr">Real plan: show the real floor plan</span></button>
+</div>
+<div id="daybox" class="ui" role="group" aria-label="Time of day">
+  <div class="plate" id="clock" role="img" aria-label="Newcastle time"></div>
+  <input type="range" id="tod" tabindex="0" min="0" max="1439" step="5" value="600" aria-label="Time of day: look at any time of the day" aria-valuetext="">
+  <button type="button" tabindex="0" class="btn on" id="live" aria-pressed="true" title="Live: show the real time in Newcastle"><span class="sr">Live: show the real time in Newcastle</span></button>
+</div>
+<div id="closed" class="plate" role="status" aria-live="polite" hidden></div>
+<ul id="who" aria-label="People in the office" aria-live="polite"></ul>
+<ul id="objects" aria-label="Things to try in the office"></ul>
+<div id="card" role="group"></div>
+<canvas id="ptr" aria-hidden="true"></canvas>
+<p id="credit">&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+<noscript>This map needs JavaScript. SSW Newcastle office, 432 Hunter Street: kitchen, desks, The Backend, reception, lounge and stage.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

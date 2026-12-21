@@ -1,0 +1,12 @@
+# Only the files listed with "!" go in the repo. Private plans, photos, videos and reviews stay on the Mac.
+/*
+!/.gitignore
+!/README.md
+!/DESIGN-BRIEF.md
+!/site2d/
+!/tools/
+!/site/
+/site/*
+!/site/office-real.js
+.DS_Store
+*.bak
