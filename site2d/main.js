@@ -668,4 +668,6 @@ if (FILM) window.__film = {
   people: () => sim.people.map(p => p.def.full),
   ui(on) { for (const id of ["bar", "title", "daybox", "credit", "closed", "hint"]) document.getElementById(id).style.visibility = on ? "" : "hidden"; },
   clock: () => clockLabel(dayAbs()),
+  scan(from, secs, every = 1) { const out = []; for (let i = 0; i <= secs / every; i++) { const t = from + i * every, tc = sim.tramClock(t); const sir = vehicles(tc).filter(v => v.siren && v.x > mx(-5) && v.x < mx(40)); const tr = sim.trams(t).filter(r => r.standing); if (sir.length || tr.length) out.push({ dt: i * every, sir: sir.map(v => v.kind + ":" + v.dir), tr: tr.map(r => r.east ? "E" : "W") }); } return out; },
+  probe() { const tc = sim.tramClock(sim.t); return { t: sim.t, trams: sim.trams(sim.t).map(tr => ({ east: tr.east, x: tr.x, standing: !!tr.standing })), sirens: vehicles(tc).filter(v => v.siren).map(v => ({ kind: v.kind, x: v.x, dir: v.dir })) }; },
 };
