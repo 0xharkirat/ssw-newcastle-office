@@ -34,4 +34,11 @@ Live site: <https://ssw-newcastle-office.pages.dev>. Anyone with the link can op
 
 This repo shows real people, their usual seats, and the office layout. The live site is public. Remove or change a person at once if they ask.
 
+## Licence
+
+The code is under the MIT licence (see `LICENSE`).
+The licence does not cover the SSW name and brand, or the names of the people in the map.
+
 Map data © OpenStreetMap contributors, ODbL 1.0.
+
+To help, read `CONTRIBUTING.md`.

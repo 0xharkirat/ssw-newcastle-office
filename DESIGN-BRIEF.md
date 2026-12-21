@@ -93,14 +93,14 @@ Only these 6 people work in Newcastle. Make 1 character for each person:
 
 ## Verification
 
-- A local server already serves `/Users/hark/Animation-Studio/ssw-newcastle-office` at `http://localhost:8093/`.
+- Serve the repo folder on this computer: run `python3 -m http.server 8093 --bind 127.0.0.1` in it.
   Open the page at `http://localhost:8093/site2d/index.html`.
 - Take screenshots with headless Chrome. Do not use the Playwright MCP tools, because they hang.
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars \
   --window-size=1600,1000 --virtual-time-budget=8000 \
-  --screenshot=/Users/hark/Animation-Studio/ssw-newcastle-office/review/shot.png \
+  --screenshot="$PWD/review/shot.png" \
   "http://localhost:8093/site2d/index.html?shot=1"
 ```
 
