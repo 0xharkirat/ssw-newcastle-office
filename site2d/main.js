@@ -52,6 +52,7 @@ const buf = document.createElement("canvas"), WHOLE = !!(chk || PLAN); buf.width
 const g = buf.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false;
 const startT = q.has("t") ? Math.max(0, Math.min(LOCAL ? 36000 : 60, parseFloat(q.get("t")) || 0)) : 30;   // a huge ?t= would freeze the tab
 const frozen = q.get("shot") === "1";
+const FILM = LOCAL && q.get("film") === "1";                                  // the launch film capture (this computer only): a script steps the sim, no live loop
 let introPan = null;                                                         // the first pan (see startIntroPan)
 let paused = false;                                                          // the PAUSE button (WCAG 2.2.2): the clock stops, the map stays live for pan, zoom and cards
 if (chk) chk.init({ scene, sim, q });
@@ -596,7 +597,7 @@ layoutBar();
 window.addEventListener("resize", () => { resize(); if (!userMoved) { fit(); updateZoomLabel(); } layoutBar(); });
 // The hint for a new visitor: it stays until the visitor moves or zooms the map, or for 20 s.
 { const hint = document.getElementById("hint"), touch = matchMedia("(pointer: coarse)").matches;
-  if (!userMoved && !frozen && !chk) {
+  if (!userMoved && !frozen && !chk && !FILM) {
     pxLabel(hint.querySelector("#hintText"), touch ? (narrow() ? "DRAG TO MOVE, PINCH TO ZOOM" : "DRAG TO LOOK AROUND, PINCH TO ZOOM") : "DRAG TO LOOK AROUND, SCROLL TO ZOOM", "white");
     const h = hint.querySelector("#hand").getContext("2d"); h.fillStyle = "#1a1b22"; h.fillRect(3, 0, 4, 7); h.fillRect(0, 5, 13, 8); h.fillRect(2, 12, 10, 3); h.fillStyle = "#f2f2ee"; h.fillRect(4, 1, 2, 8); h.fillRect(1, 6, 1, 3); h.fillRect(2, 7, 1, 4); h.fillRect(3, 8, 9, 5); h.fillRect(7, 6, 1, 3); h.fillRect(9, 6, 1, 3); h.fillRect(11, 7, 1, 3); h.fillRect(3, 12, 8, 2);
     hint.hidden = false; const t0 = performance.now(), iv = setInterval(() => { if (userMoved || performance.now() - t0 > 20000) { clearInterval(iv); hint.hidden = true; } }, 150);
@@ -646,7 +647,7 @@ function loop(now) {
   rafId = requestAnimationFrame(loop);
 }
 function startLoop() { if (!rafId && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(loop); } }
-document.addEventListener("visibilitychange", () => { if (document.hidden) { if (rafId) cancelAnimationFrame(rafId); rafId = 0; } else startLoop(); });
+document.addEventListener("visibilitychange", () => { if (FILM) return; if (document.hidden) { if (rafId) cancelAnimationFrame(rafId); rafId = 0; } else startLoop(); });
 // Once, outside the loop: first render, the screen-reader list, and (only with ?check) the palette and route report.
 // A car turns into Civic Lane only when nobody is on the footpath there (street people are known ahead of time; office people too)
 { const a = mx(25.1), b = mx(29), y0 = my(14.5), y1 = my(16.7), on = (x, y) => x > a && x < b && y > y0 && y < y1;
@@ -654,4 +655,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { if 
 await warmCrowd(tick);
 try { sim.reduced = REDUCED; await tick(); renderWorld(sim.t); await tick(); draw(); await tick(); updateWho(true); performance.mark("boot:first"); updateDayUI(); document.documentElement.dataset.ready = "1"; if (chk) { BOOT.first = performance.now() - BOOT.t0; chk.start({ boot: BOOT, g, frameStep, parts: () => ({ ...PARTS }), view: () => ({ cw: CW, ch: CH, dpr: DPR, scale: cam.s }) }); chk.afterFirstRender(); } }
 catch (e) { if (chk) chk.initError(e); throw e; }
-/* startIntroPan(); off: it hid the kitchen for 6 s on load */ startLoop();
+/* startIntroPan(); off: it hid the kitchen for 6 s on load */ if (!FILM) startLoop();
+// The launch film (?film=1, this computer only): tools/film/capture.mjs calls these, then takes 1 screenshot per frame.
+if (FILM) window.__film = {
+  frame(steps = 1) { for (let i = 0; i < steps; i++) sim.step(1 / 30); renderWorld(sim.t); draw(); updateDayUI(); },
+  view(name) { userMoved = true; if (name === "street") streetView(); else if (name === "wide") wideView(); else { userMoved = false; fit(); } updateZoomLabel(); },
+  cam(xm, ym, s) { setRes(DPR); if (s) cam.s = s; cam.cx = ORG.x + xm * M; cam.cy = ORG.y + ym * M; userMoved = true; updateZoomLabel(); },
+  pan(dxm, dym) { cam.cx += dxm * M; cam.cy += dym * M; },
+  camNow: () => ({ x: (cam.cx - ORG.x) / M, y: (cam.cy - ORG.y) / M, s: cam.s }),
+  tap(first) { selected = first ? sim.people.find(p => p.def.full.toLowerCase().startsWith(first.toLowerCase())) || null : null; showCard(selected); },
+  personAt(first) { const p = sim.people.find(p => p.def.full.toLowerCase().startsWith(first.toLowerCase())); if (!p) return null; const b = sim.box(p, sim.t), o = origin(); return { x: (o.x + (b.x + b.w / 2) * cam.s) / CR, y: (o.y + (b.y + b.h / 2) * cam.s) / CR, state: p.state }; },
+  people: () => sim.people.map(p => p.def.full),
+  ui(on) { for (const id of ["bar", "title", "daybox", "credit", "closed", "hint"]) document.getElementById(id).style.visibility = on ? "" : "hidden"; },
+  clock: () => clockLabel(dayAbs()),
+};
