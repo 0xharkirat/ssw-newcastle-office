@@ -11,3 +11,6 @@ export const laneAt = (s) => LINE[Math.max(0, Math.min(LINE.length - 1, Math.rou
 export const LANE_LEN = LINE.length * 2;
 const col = new Map(); for (const [x, y, k] of LINE) if (Math.abs(k) < 1.2) col.set(Math.round(x), [y, k]);
 export const laneY = (xpx) => { for (let d = 0; d < 6; d++) { const v = col.get(Math.round(xpx) - d) || col.get(Math.round(xpx) + d); if (v) return v; } return null; };   // [y, slope] of the line at a map column
+// Times when people on the Hunter Street footpath stop and let a waiting car turn into the lane: [{ from, to }] on the Newcastle clock (traffic.js adds them, crowd.js obeys).
+export const yields = [];
+export const MOUTH = { a: mx(25.1) - 10, b: mx(29) + 10 };                    // where they stop: west and east of the mouth of the lane

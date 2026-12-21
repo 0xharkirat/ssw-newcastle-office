@@ -4,7 +4,7 @@
 import { WORLD, mx, my } from "./data.js";
 import { hash2 } from "./gfx.js";
 import { KIND, PAINT, sprite, rear, slant } from "./vehicles.js";
-import { laneAt, LANE_LEN } from "./lane.js";
+import { laneAt, LANE_LEN, yields } from "./lane.js";
 import { GEO } from "./surround.js";
 import { C } from "./palette.js";
 
@@ -29,7 +29,7 @@ export { CYCLE, RED_AT, RED };
 const roads = { east: { tick: null, cars: [], sirens: [] }, west: { tick: null, cars: [], sirens: [] } };
 const PULL = 17, SV = 270;
 // Some east-bound cars turn left into Civic Lane (one-way: north beside the office, then west behind it). They wait on Hunter Street until nobody walks over the
-// lane for the next 3 seconds. After 14 s they give up and drive on, so the street does not jam.
+// lane for the next 3 seconds. After 4 to 9 s the people on the footpath stop and let the car go. If the way is still not clear after 16 s, it drives on.
 const LX = mx(27.05), TURN_D = LX + 30 + OUT, LV = 95, lane = [];
 let clear = () => true;
 export const setCrossingCheck = (fn) => { clear = fn; };                       // fn(t) = nobody is on the footpath at the mouth of Civic Lane at time t
@@ -41,7 +41,10 @@ function stepRoad(dir, road, tick) {
     const near = road.sirens.some(q => q.d > c.d - 620 && q.d - q.w < c.d + 24) && toLine < LINE[dir] - 60; c.off += Math.max(-40 * DT, Math.min(40 * DT, (near ? PULL : 0) - c.off));
     if (c.turn && c.d <= TURN_D + 2) {
       const toTurn = TURN_D - c.d;
-      if (toTurn < 6) { c.wait = (c.wait || 0) + DT; const tail = lane[lane.length - 1]; if (!(tail && tail.s < 170) && tick % 4 === 0 && [0, .6, 1.2, 1.8, 2.4, 3].every(q => clear(t + q))) { lane.push({ s: 0, v: 40, kind: c.kind, paint: c.paint, w: c.w, h: c.h }); cars.splice(i--, 1); continue; } if (c.wait > 14) c.turn = false; }
+      if (toTurn < 6) { c.wait = (c.wait || 0) + DT; const tail = lane[lane.length - 1], free = !(tail && tail.s < 170);
+        if (free && !c.ask && c.wait > c.patience) yields.push(c.ask = { from: t, to: t + 10 });
+        if (free && tick % 4 === 0 && [0, .6, 1.2, 1.8, 2.4, 3].every(q => clear(t + q))) { if (c.ask) c.ask.to = Math.min(c.ask.to, t + 3); lane.push({ s: 0, v: 40, kind: c.kind, paint: c.paint, w: c.w, h: c.h }); cars.splice(i--, 1); continue; }
+        if (c.wait > 16) c.turn = false; }
       room = Math.min(room, Math.max(0, toTurn));
     }
     const want = room <= 0.5 ? 0 : Math.min(V, Math.sqrt(2 * SOFT * room), near ? 26 : V), v0 = c.v;
@@ -60,7 +63,7 @@ function stepRoad(dir, road, tick) {
   if (tick % (CYCLE / DT) === (dir === "east" ? 150 : 300)) { const n = ((Math.floor(t / CYCLE) % 99991) + 99991) % 99991, u = hash2(n, dir === "east" ? 501 : 777); if (u < 0.1) { const kind = u < 0.045 ? "police" : u < 0.08 ? "ambulance" : "fire"; road.sirens.push({ d: 0, v: SV, w: KIND[kind].w, h: KIND[kind].h, kind, paint: 0, slow: false, off: -13, siren: true }); } }
   if (tick % (SLOT / DT) === 0) {                                             // perhaps a new car comes in
     const n = (((tick / (SLOT / DT)) % 100003) + 100003) % 100003, salt = dir === "east" ? 71 : 137, hour = (((t % 86400) + 86400) % 86400) / 3600, last = cars[cars.length - 1];
-    if (hash2(n, salt) <= busy(hour) && !(last && last.d - last.w < GAP * 2)) { const kind = pick(hash2(n, salt + 1)); cars.push({ d: 0, v: last ? Math.min(V, Math.sqrt(2 * SOFT * (last.d - last.w - GAP))) : V, w: KIND[kind].w, h: KIND[kind].h, kind, paint: kind in { police: 1, ambulance: 1, fire: 1 } ? 0 : Math.floor(hash2(n, salt + 2) * PAINT.length), slow: false, off: 0, turn: dir === "east" && kind !== "bus" && kind !== "fire" && kind !== "van" && hash2(n, 611) < 0.16 }); }
+    if (hash2(n, salt) <= busy(hour) && !(last && last.d - last.w < GAP * 2)) { const kind = pick(hash2(n, salt + 1)); cars.push({ d: 0, v: last ? Math.min(V, Math.sqrt(2 * SOFT * (last.d - last.w - GAP))) : V, w: KIND[kind].w, h: KIND[kind].h, kind, paint: kind in { police: 1, ambulance: 1, fire: 1 } ? 0 : Math.floor(hash2(n, salt + 2) * PAINT.length), slow: false, off: 0, turn: dir === "east" && kind !== "bus" && kind !== "fire" && kind !== "van" && hash2(n, 611) < 0.1, patience: 4 + hash2(n, 612) * 5 }); }
   }
 }
 // The vehicles on both roads at time t (seconds on the Newcastle clock): [{ x, y, w, h, dir, kind, paint, slow }], x = left edge, y = the row of the wheels.
@@ -68,8 +71,9 @@ export function vehicles(t) {
   const out = [], want = Math.floor(t / DT);
   for (const dir of ["east", "west"]) {
     const road = roads[dir];
-    if (road.tick === null || want < road.tick || want - road.tick > 50) { road.cars = []; road.sirens = []; if (dir === "east") lane.length = 0; road.tick = Math.round((Math.floor(t / CYCLE) - 2) * CYCLE / DT); }
+    if (road.tick === null || want < road.tick || want - road.tick > 50) { road.cars = []; road.sirens = []; if (dir === "east") { lane.length = 0; yields.length = 0; } road.tick = Math.round((Math.floor(t / CYCLE) - 2) * CYCLE / DT); }
     while (road.tick < want) stepRoad(dir, road, ++road.tick);
+    while (yields.length && yields[0].to < t - 180) yields.shift();
     for (const [i, c] of [...road.cars.entries(), ...road.sirens.map(q => [0, q])]) {
       const cap = i ? road.cars[i - 1].d - road.cars[i - 1].w - 6 : 1e9, d = Math.min(cap, c.d + c.v * (t - want * DT) * (c.v > 8 ? 1 : 0)), nose = dir === "east" ? d - OUT : WORLD.w + OUT - d;
       if (d - c.w > WORLD.w + OUT) continue;

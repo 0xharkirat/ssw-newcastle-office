@@ -101,7 +101,7 @@ function footShadow(x, y, rx = 5, gg = g) {
   }
   sh.g2.putImageData(sh.id, 0, 0); gg.drawImage(sh.cv, x - rx, y - 1);
 }
-const pedDrawables = (t) => walkerDrawables(t);
+const pedDrawables = () => [];                                               // the 4 old walkers are not needed now: crowd.js fills the street
 const riderDrawables = (t) => sim.riders(t).map(r => ({ key: r.y, box: { x0: r.x - 8, x1: r.x + 8, y0: r.y - 24, y1: r.y + 3 }, draw(gg) { gg.fillStyle = C.grey2; gg.fillRect(r.x - 5, r.y - 1, 11, 2); gg.drawImage(crowdSheet(r.look).walk[r.f][[0, 1, 2, 1][r.step % 4]].cv, r.x - 8, r.y - 22); } }));   // the people of the street
 const walkerDrawables = (t) => sim.peds.map(p => {
   const pos = sim.pedPos(p, t);
@@ -161,10 +161,9 @@ function renderWorld(t, c = g, withPeople = true) {
   if (withPeople) for (const p of sim.drawables()) { if (p.person) footShadow(Math.round(p.person.x), Math.round(p.person.state === "sit" ? p.person.y + 6 : p.person.y), 5, c); list.push(p); }
   for (const p of peds) { footShadow(p.foot[0], p.foot[1], 5, c); list.push(p); }
   for (const tr of sim.trams(t)) list.push({ key: tr.y + 10, draw(gg) { drawTram(gg, tr, sim.tramSprites[tr.east ? "east" : "west"]); } });   // the tram never freezes the clock: sim.trams handles reduced motion itself
-  list.push(...riderDrawables(t));
   { const tc = REDUCED ? 38400 + 55 : sim.tramClock(t);                          // the road: with reduced motion the cars wait at a red light and do not move
     for (const v of vehicles(tc)) list.push({ key: v.y, box: { x0: v.x - 56, x1: v.x + v.w + 56, y0: v.y - v.h, y1: v.y + 4 }, draw(gg) { drawVehicle(gg, v, dk > 0.5, REDUCED ? 0 : tc); } });
-    for (const s of SIGNALS) list.push({ key: s.y, box: { x0: s.x - 6, x1: s.x + 6, y0: s.y - 60, y1: s.y + 2 }, draw(gg) { drawSignal(gg, s, tc); } }); }
+    list.push(...riderDrawables(t)); for (const s of SIGNALS) list.push({ key: s.y, box: { x0: s.x - 6, x1: s.x + 6, y0: s.y - 60, y1: s.y + 2 }, draw(gg) { drawSignal(gg, s, tc); } }); }
   list.sort((a, b) => a.key - b.key);
   for (const d of list) { const b = d.box; if (V && b && (b.x1 < V.x - 24 || b.x0 > V.x + V.w + 24 || b.y1 < V.y - 24 || b.y0 > V.y + V.h + 24)) continue; d.draw(c, ta); }   // off-screen sprites are skipped (box = world px, set at boot)
   if (!night) scene.overhead(c, ta);
@@ -645,9 +644,9 @@ function loop(now) {
 function startLoop() { if (!rafId && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(loop); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (rafId) cancelAnimationFrame(rafId); rafId = 0; } else startLoop(); });
 // Once, outside the loop: first render, the screen-reader list, and (only with ?check) the palette and route report.
-// A car turns into Civic Lane only when nobody is on the footpath there (street people are known ahead of time; office people and the 4 old walkers too)
+// A car turns into Civic Lane only when nobody is on the footpath there (street people are known ahead of time; office people too)
 { const a = mx(25.1), b = mx(29), y0 = my(14.5), y1 = my(16.7), on = (x, y) => x > a && x < b && y > y0 && y < y1;
-  setCrossingCheck((t) => { const st = sim.cal ? t - sim.cal.base : t; return !sim.riders(st).some(r => on(r.x, r.y)) && !sim.peds.some(p => on(sim.pedX(p, st), p.y)) && !sim.people.some(p => p.outside && p.x > mx(22) && p.x < mx(31)); }); }
+  setCrossingCheck((t) => { const st = sim.cal ? t - sim.cal.base : t; return !sim.riders(st).some(r => on(r.x, r.y)) && !sim.people.some(p => p.outside && p.x > mx(22) && p.x < mx(31)); }); }
 await warmCrowd(tick);
 try { sim.reduced = REDUCED; await tick(); renderWorld(sim.t); await tick(); draw(); await tick(); updateWho(true); performance.mark("boot:first"); updateDayUI(); document.documentElement.dataset.ready = "1"; if (chk) { BOOT.first = performance.now() - BOOT.t0; chk.start({ boot: BOOT, g, frameStep, parts: () => ({ ...PARTS }), view: () => ({ cw: CW, ch: CH, dpr: DPR, scale: cam.s }) }); chk.afterFirstRender(); } }
 catch (e) { if (chk) chk.initError(e); throw e; }

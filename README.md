@@ -14,9 +14,9 @@ To see a set time, add `?day=tue&time=10:30` to the address.
 ## Publish it
 
 Run `tools/make-dist.sh`. It makes `dist/`, which holds only the files a visitor needs and the security headers.
-Then run `npx wrangler deploy` in this folder. `wrangler.jsonc` publishes only `dist/`.
+Then run `npx wrangler pages deploy dist --project-name ssw-newcastle-office --branch main`. It publishes only `dist/`.
 
-Live site: <https://ssw-newcastle-office.sandhukirat23.workers.dev>. Anyone with the link can open it.
+Live site: <https://ssw-newcastle-office.pages.dev>. Anyone with the link can open it.
 
 ## Where things are
 
